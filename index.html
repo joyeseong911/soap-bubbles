@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<title>Soap Bubbles</title>
+	<meta name="theme-color" content="#000000">
+	<link rel="manifest" href="manifest.webmanifest">
+	<link rel="icon" href="icon.svg" type="image/svg+xml">
+	<link rel="apple-touch-icon" href="icon-192.png">
+	<style>
+		html, body { margin: 0; height: 100%; background: #000; color: #eee; overflow: hidden;
+			font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+		#view { position: fixed; inset: 0; margin: auto; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; display: block; touch-action: none; }
+		#cam { display: none; }
+		#start { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 18px 34px; font-size: 18px;
+			border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.12); color: #fff; cursor: pointer;
+			backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+		#start:hover { background: rgba(255,255,255,.22); }
+		#status { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px;
+			background: rgba(0,0,0,.6); font-size: 14px; max-width: calc(100vw - 32px); text-align: center; }
+		#help { position: fixed; left: 16px; bottom: 14px; font-size: 12px; opacity: .45; pointer-events: none; }
+		.lil-gui.root.hidden { display: none; }
+		@media (max-width: 600px) { #help { display: none; } }
+	</style>
+</head>
+<body>
+	<canvas id="view"></canvas>
+	<video id="cam" playsinline muted></video>
+	<button id="start">시작하기 (카메라 사용)</button>
+	<div id="status" hidden></div>
+	<div id="help">검지로 찌르기 · 손바닥으로 밀기 · 주먹 쥐면 폭발 / 펴면 다시 · H 설정 · F 전체화면 · B 테스트 폭발</div>
+	<script type="module" src="src/main.js"></script>
+</body>
+</html>
