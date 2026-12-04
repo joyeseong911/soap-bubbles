@@ -3,7 +3,9 @@
 // Frame:
 //   camera -> [video]  cover-fit + mirror into 1280x720
 //          -> [bg_dark] darken / vignette            -> bgFit
+//          -> [mouth_cap] mouth area kept in mouth-local space (Palm Mouth)
 //          -> [glove]  SDF glove drawn over it        -> bgFit  (= TD video_glove / bg_fit)
+//          -> [palm_mouth] the mouth pasted on the palms -> bgMouth
 //   bubbles back pass (farthest bubble per pixel)     -> back   (see-through)
 //   bubbles front pass over bgFit (4x MSAA)           -> scene
 //   [pop_fx] over scene                               -> scene
@@ -14,9 +16,11 @@ import { Sim } from './sim.js';
 import { gloveData } from './glove.js';
 import { Audio } from './audio.js';
 import { loadParams, buildGui } from './params.js';
+import { PalmMouth } from './palmmouth.js';
 
 const W = 1280, H = 720, ASPECT = W / H;
 const BACK_W = 640, BACK_H = 360;
+const CAP_W = 320, CAP_H = 352;
 const MAX_BUBBLES = 64;
 
 const canvas = document.getElementById('view');
@@ -34,7 +38,8 @@ const P = loadParams();
 const sim = new Sim();
 const hands = new Hands(video);
 const audio = new Audio();
-window.app = { P, sim, hands };            // handy for debugging in the console
+const palmMouth = new PalmMouth();
+window.app = { P, sim, hands, palmMouth };            // handy for debugging in the console
 
 // ---------- shaders ----------
 const VIDEO_FS = `#version 300 es
@@ -55,6 +60,24 @@ uniform sampler2D sIn0;
 out vec4 fragColor;
 void main() { fragColor = texture(sIn0, vTex); }`;
 
+// separable gaussian blur; alpha-weighted, so empty (alpha 0) texels don't darken it
+const BLUR_FS = `#version 300 es
+precision highp float;
+in vec2 vTex;
+uniform sampler2D sIn0;
+uniform vec2 uDir;          // texel step * sigma
+out vec4 fragColor;
+void main() {
+	vec4 s = vec4(0.0); float wsum = 0.0;
+	for (int i = -6; i <= 6; i++) {
+		float x = float(i) / 3.0;
+		float w = exp(-0.5 * x * x);
+		s += texture(sIn0, vTex + uDir * x) * w;
+		wsum += w;
+	}
+	fragColor = s / wsum;
+}`;
+
 async function loadText(url) {
 	const r = await fetch(url, { cache: 'no-cache' });
 	if (!r.ok) throw new Error('failed to load ' + url);
@@ -63,8 +86,9 @@ async function loadText(url) {
 
 let prog = {};
 async function buildPrograms() {
-	const [bgDark, glove, popFx, blastFx, bubV, bubF] = await Promise.all(
-		['bg_dark.frag', 'glove.frag', 'pop_fx.frag', 'blast_fx.frag', 'bubble.vert', 'bubble.frag'].map((f) => loadText('shaders/' + f)));
+	const [bgDark, glove, popFx, blastFx, bubV, bubF, mouthCap, palmMouthFs] = await Promise.all(
+		['bg_dark.frag', 'glove.frag', 'pop_fx.frag', 'blast_fx.frag', 'bubble.vert', 'bubble.frag', 'mouth_cap.frag', 'palm_mouth.frag']
+			.map((f) => loadText('shaders/' + f)));
 	prog = {
 		video: G.program(gl, G.FULLSCREEN_VS, VIDEO_FS, 'video'),
 		copy: G.program(gl, G.FULLSCREEN_VS, COPY_FS, 'copy'),
@@ -73,6 +97,9 @@ async function buildPrograms() {
 		pop: G.program(gl, G.FULLSCREEN_VS, popFx, 'pop_fx'),
 		blast: G.program(gl, G.FULLSCREEN_VS, blastFx, 'blast_fx'),
 		bubble: G.program(gl, bubV, bubF, 'bubble'),
+		blur: G.program(gl, G.FULLSCREEN_VS, BLUR_FS, 'blur'),
+		mouthCap: G.program(gl, G.FULLSCREEN_VS, mouthCap, 'mouth_cap'),
+		palmMouth: G.program(gl, G.FULLSCREEN_VS, palmMouthFs, 'palm_mouth'),
 	};
 }
 
@@ -90,6 +117,14 @@ const tex = {
 	blasts: G.dataTexture(gl, 32),
 	glove: G.dataTexture(gl, 64),
 	spectrum: G.texture(gl, 256, 1, { internal: gl.R16F, format: gl.RED, type: gl.HALF_FLOAT }),
+	// Palm Mouth
+	cap: [G.texture(gl, CAP_W, CAP_H), G.texture(gl, CAP_W, CAP_H)],   // ping-pong (= TD feedback)
+	capTmp: G.texture(gl, CAP_W, CAP_H),
+	capLow: G.texture(gl, CAP_W, CAP_H),
+	sceneSmall: G.texture(gl, 320, 180),
+	sceneTmp: G.texture(gl, 320, 180),
+	sceneLow: G.texture(gl, 320, 180),
+	bgMouth: G.texture(gl, W, H, { wrap: MIRROR }),
 };
 // instance texture is 64 wide x 2 rows (row 0: xyz + size, row 1: jiggle)
 gl.bindTexture(gl.TEXTURE_2D, tex.inst);
@@ -101,7 +136,22 @@ const fb = {
 	bgFit: G.framebuffer(gl, [tex.bgFit]),
 	back: G.framebuffer(gl, [tex.backColor, tex.backId], true),
 	scene: G.msaaTarget(gl, tex.scene, 4),
+	cap: [G.framebuffer(gl, [tex.cap[0]]), G.framebuffer(gl, [tex.cap[1]])],
+	capTmp: G.framebuffer(gl, [tex.capTmp]),
+	capLow: G.framebuffer(gl, [tex.capLow]),
+	sceneSmall: G.framebuffer(gl, [tex.sceneSmall]),
+	sceneTmp: G.framebuffer(gl, [tex.sceneTmp]),
+	sceneLow: G.framebuffer(gl, [tex.sceneLow]),
+	bgMouth: G.framebuffer(gl, [tex.bgMouth]),
 };
+let capIdx = 0;
+for (const f of fb.cap) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+function blur(src, tmpFb, tmpTex, dstFb, w, h, sigma) {
+	fullscreen(prog.blur, { uDir: [sigma / w, 0] }, { sIn0: src }, tmpFb, w, h);
+	fullscreen(prog.blur, { uDir: [0, sigma / h] }, { sIn0: tmpTex }, dstFb, w, h);
+}
 
 const emptyVao = gl.createVertexArray();
 function fullscreen(P_, uniforms, textures, target, w = W, h = H) {
@@ -173,6 +223,8 @@ function frame(nowMs) {
 	last = nowMs;
 	const t = (nowMs - t0) / 1000;
 
+	const pmOn = P.palmmouth && P.handsource === 'mediapipe';
+	hands.wantFace = pmOn;
 	hands.update();
 	audio.update(P, dt);
 	updateLum(dt);
@@ -207,6 +259,15 @@ function frame(nowMs) {
 
 	// background darkening, then the glove on top (premultiplied 'over')
 	fullscreen(prog.bgDark, { uD: [sim.dark, P.darkvignette, ASPECT, 0] }, { sIn0: tex.video }, fb.bgFit);
+
+	// Palm Mouth: keep the mouth area (taken from the darkened video, before the glove)
+	let pm = null;
+	if (pmOn) {
+		pm = palmMouth.update(P, hands.face, hands.hands, t, dt);
+		const next = 1 - capIdx;
+		fullscreen(prog.mouthCap, { uPM: pm, uC: [ASPECT, 0, 0, 0] }, { sIn0: tex.bgFit, sIn1: tex.cap[capIdx] }, fb.cap[next], CAP_W, CAP_H);
+		capIdx = next;
+	}
 	const expo = (P.gloveauto ? Math.min(Math.max(Math.pow(sceneLum / 0.5, 0.6), 0.25), 1.15) : 1) * P.glovebright;
 	gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 	fullscreen(prog.glove, {
@@ -217,6 +278,20 @@ function frame(nowMs) {
 		uGBase: P.gauntletbase, uGMetal: P.gauntletmetal, uGGlow: P.gauntletglow,
 	}, { sIn0: tex.glove }, fb.bgFit);
 	gl.disable(gl.BLEND);
+
+	// Palm Mouth: paste the kept mouth onto the palms
+	let bg = tex.bgFit;
+	if (pm && (pm[23 * 4 + 2] > 0 || pm[25 * 4 + 2] > 0)) {
+		blur(tex.cap[capIdx], fb.capTmp, tex.capTmp, fb.capLow, CAP_W, CAP_H, 7);
+		fullscreen(prog.copy, {}, { sIn0: tex.bgFit }, fb.sceneSmall, 320, 180);
+		blur(tex.sceneSmall, fb.sceneTmp, tex.sceneTmp, fb.sceneLow, 320, 180, 1.5);
+		fullscreen(prog.palmMouth, {
+			uPM: pm,
+			uP1: [ASPECT, P.palmmouthfeather, P.palmmouthtone, P.palmmouthcrease],
+			uP2: [P.palmmouthopacity, 1, P.palmmouthmask, P.palmmouthtongue],
+		}, { sIn0: tex.bgFit, sIn1: tex.cap[capIdx], sIn2: tex.capLow, sIn3: tex.sceneLow }, fb.bgMouth);
+		bg = tex.bgMouth;
+	}
 
 	// bubbles
 	ensureSphere();
@@ -247,7 +322,7 @@ function frame(nowMs) {
 		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 		gl.useProgram(bub.prog);
 		G.setUniforms(gl, bub, { ...common, uPass: [1, P.seethrough ? 1 : 0, 0, 0] });
-		G.bindTextures(gl, bub, { sBackground: tex.bgFit, sSpectrum: tex.spectrum, sInst: tex.inst, sBackScene: tex.bgFit, sBackId: tex.bgFit });
+		G.bindTextures(gl, bub, { sBackground: bg, sSpectrum: tex.spectrum, sInst: tex.inst, sBackScene: bg, sBackId: bg });
 		drawBubbles();
 	}
 
@@ -256,14 +331,14 @@ function frame(nowMs) {
 	gl.viewport(0, 0, W, H);
 	gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
 	gl.useProgram(prog.copy.prog);
-	G.bindTextures(gl, prog.copy, { sIn0: tex.bgFit });
+	G.bindTextures(gl, prog.copy, { sIn0: bg });
 	gl.bindVertexArray(emptyVao);
 	gl.drawArrays(gl.TRIANGLES, 0, 3);
 	gl.clear(gl.DEPTH_BUFFER_BIT);
 	gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
 	gl.useProgram(bub.prog);
 	G.setUniforms(gl, bub, { ...common, uPass: [0, P.seethrough ? 1 : 0, 0, 0] });
-	G.bindTextures(gl, bub, { sBackground: tex.bgFit, sSpectrum: tex.spectrum, sInst: tex.inst, sBackScene: tex.backColor, sBackId: tex.backId });
+	G.bindTextures(gl, bub, { sBackground: bg, sSpectrum: tex.spectrum, sInst: tex.inst, sBackScene: tex.backColor, sBackId: tex.backId });
 	drawBubbles();
 	gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
 	fb.scene.blit();

@@ -784,5 +784,118 @@ export const SCHEMA = [
   "value": 1.0,
   "min": 0.0,
   "max": 1.0
+ },
+ {
+  "page": "Palm Mouth",
+  "header": "Palm Mouth"
+ },
+ {
+  "page": "Palm Mouth",
+  "name": "palmmouth",
+  "label": "Palm Mouth",
+  "type": "bool",
+  "value": true
+ },
+ {
+  "page": "Palm Mouth",
+  "name": "palmmouthside",
+  "label": "Show On",
+  "type": "menu",
+  "value": "palm",
+  "options": [
+   "palm",
+   "back",
+   "both"
+  ]
+ },
+ {
+  "page": "Palm Mouth",
+  "name": "palmmouthsize",
+  "label": "Mouth Size",
+  "type": "float",
+  "value": 1.87,
+  "min": 0.3,
+  "max": 2.0
+ },
+ {
+  "page": "Palm Mouth",
+  "name": "palmmouthoffset",
+  "label": "Position (wrist - fingers)",
+  "type": "float",
+  "value": -0.188,
+  "min": -0.6,
+  "max": 0.6
+ },
+ {
+  "page": "Palm Mouth",
+  "name": "palmmouthmask",
+  "label": "Mask Size",
+  "type": "float",
+  "value": 0.35,
+  "min": 0.0,
+  "max": 1.2
+ },
+ {
+  "page": "Palm Mouth",
+  "name": "palmmouthtongue",
+  "label": "Tongue Reach",
+  "type": "float",
+  "value": 0.483,
+  "min": 0.0,
+  "max": 1.5
+ },
+ {
+  "page": "Palm Mouth",
+  "name": "palmmouthhold",
+  "label": "Hold Mouth (sec, face lost)",
+  "type": "float",
+  "value": 0.0,
+  "min": 0.0,
+  "max": 30.0
+ },
+ {
+  "page": "Palm Mouth",
+  "name": "palmmouthfeather",
+  "label": "Edge Softness",
+  "type": "float",
+  "value": 0.169,
+  "min": 0.0,
+  "max": 1.0
+ },
+ {
+  "page": "Palm Mouth",
+  "name": "palmmouthtone",
+  "label": "Skin Tone Match",
+  "type": "float",
+  "value": 1.0,
+  "min": 0.0,
+  "max": 1.0
+ },
+ {
+  "page": "Palm Mouth",
+  "name": "palmmouthcrease",
+  "label": "Crease Shadow",
+  "type": "float",
+  "value": 0.0,
+  "min": 0.0,
+  "max": 1.0
+ },
+ {
+  "page": "Palm Mouth",
+  "name": "palmmouthopacity",
+  "label": "Opacity",
+  "type": "float",
+  "value": 1.0,
+  "min": 0.0,
+  "max": 1.0
+ },
+ {
+  "page": "Palm Mouth",
+  "name": "palmmouthsmooth",
+  "label": "Smoothing",
+  "type": "float",
+  "value": 0.873,
+  "min": 0.0,
+  "max": 0.9
  }
 ];

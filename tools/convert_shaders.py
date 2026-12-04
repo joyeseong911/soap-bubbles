@@ -150,5 +150,7 @@ if __name__ == '__main__':
     fullscreen_fx('bg_dark_pixel.txt', 'bg_dark.frag', 1)
     fullscreen_fx('pop_fx_pixel.txt', 'pop_fx.frag', 1)
     fullscreen_fx('blast_fx_pixel.txt', 'blast_fx.frag', 2)
+    fullscreen_fx('mouth_cap_pixel.txt', 'mouth_cap.frag', 2)
+    fullscreen_fx('palm_mouth_pixel.txt', 'palm_mouth.frag', 4)
     glove()
     bubble()

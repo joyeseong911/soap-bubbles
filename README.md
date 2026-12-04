@@ -17,8 +17,9 @@ Keys: **H** settings panel · **F** fullscreen · **B** test explosion at the ce
 | `index.html` | page, start button |
 | `src/main.js` | render pipeline (video → darken → glove → bubbles → pops → blasts) |
 | `src/sim.js` | port of TD `bounce_sim` (motion, push, finger pop, fist blast/rebirth, darkening) |
-| `src/hands.js` | camera + MediaPipe GestureRecognizer |
+| `src/hands.js` | camera + MediaPipe GestureRecognizer (+ FaceLandmarker when Palm Mouth is on) |
 | `src/glove.js` | glove joint data (port of `glove_callbacks.cook_sdf`) |
+| `src/palmmouth.js` | Palm Mouth: mouth + palm frames (port of `palm_mouth_data_callbacks`) |
 | `src/params_schema.js` | all parameters + defaults (= the tuned TD values) |
 | `src/params.js` | settings panel; each viewer's tweaks are kept in their browser |
 | `shaders/*.frag, *.vert` | converted from the TD shaders by `tools/convert_shaders.py` |

@@ -4,7 +4,7 @@ import GUI from 'https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/+esm';
 import { SCHEMA } from './params_schema.js';
 
 const KEY = 'soap-bubbles.params.v1';
-const PAGE_NAMES = { Look: '모양 (Look)', Motion: '움직임 (Motion)', Hands: '손 (Hands)', Blast: '폭발 (Blast)', Glove: '장갑 (Glove)', Sound: '소리 (Sound)' };
+const PAGE_NAMES = { Look: '모양 (Look)', Motion: '움직임 (Motion)', Hands: '손 (Hands)', Blast: '폭발 (Blast)', Glove: '장갑 (Glove)', Sound: '소리 (Sound)', 'Palm Mouth': '손바닥 입 (Palm Mouth)' };
 
 export function defaults() {
 	const P = {};
